@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>點一下聖誕樹 🎄 - 泡湯猴子裝飾</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Google Fonts (Noto Sans TC) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #faf9f6;
+            color: #1c1917;
+            touch-action: manipulation;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 裝飾品 Q 彈出現動畫 */
+        @keyframes popIn {
+            0% {
+                transform: translate(-50%, -50%) scale(0.15) rotate(calc(var(--rot) - 20deg));
+                opacity: 0;
+            }
+            65% {
+                transform: translate(-50%, -50%) scale(1.16) rotate(calc(var(--rot) + 4deg));
+                opacity: 1;
+            }
+            85% {
+                transform: translate(-50%, -50%) scale(0.95) rotate(calc(var(--rot) - 2deg));
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(1) rotate(var(--rot));
+                opacity: 1;
+            }
+        }
+
+        /* 裝飾品刪除縮小動畫 */
+        @keyframes popOut {
+            0% {
+                transform: translate(-50%, -50%) scale(1) rotate(var(--rot));
+                opacity: 1;
+            }
+            100% {
+                transform: translate(-50%, -50%) scale(0.1) rotate(calc(var(--rot) + 15deg));
+                opacity: 0;
+            }
+        }
+
+        /* 單個掛飾容器 */
+        .monkey-ornament {
+            position: absolute;
+            width: clamp(62px, 14vw, 90px);
+            height: clamp(62px, 14vw, 90px);
+            transform: translate(-50%, -50%) rotate(var(--rot, 0deg));
+            cursor: grab;
+            touch-action: none;
+            z-index: 10;
+            transition: box-shadow 0.15s ease;
+        }
+
+        .monkey-ornament.is-new {
+            animation: popIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        .monkey-ornament.is-removing {
+            animation: popOut 0.2s ease-in forwards;
+            pointer-events: none;
+        }
+
+        .monkey-ornament:active {
+            cursor: grabbing;
+            z-index: 40;
+        }
+
+        /* 掛飾頂端小吊環 */
+        .monkey-ornament::before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 12px;
+            height: 12px;
+            border: 2.5px solid #1c1917;
+            border-radius: 9999px;
+            background-color: #faf9f6;
+            z-index: -1;
+        }
+
+        /* 照片外框樣式 */
+        .ornament-frame {
+            width: 100%;
+            height: 100%;
+            border: 3px solid #1c1917;
+            background-color: #ffffff;
+            overflow: hidden;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, 0.12);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .ornament-frame.shape-circle {
+            border-radius: 9999px;
+        }
+
+        .ornament-frame.shape-rounded {
+            border-radius: 16px;
+        }
+
+        .ornament-frame img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+            -webkit-user-drag: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col justify-between relative">
+
+    <!-- 頂部極簡標題與右上角動作按鈕 -->
+    <header class="w-full px-5 py-4 flex items-center justify-between z-30 pointer-events-none">
+        <div class="w-24 hidden sm:block"></div>
+
+        <h1 class="text-xl sm:text-2xl font-bold tracking-wide text-stone-900 text-center flex-1 pointer-events-auto">
+            點一下聖誕樹 🎄
+        </h1>
+
+        <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="undoBtn" type="button" disabled
+                    class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-stone-300 bg-white/90 hover:bg-stone-100 active:scale-95 text-stone-700 transition disabled:opacity-35 disabled:pointer-events-none shadow-sm">
+                復原
+            </button>
+            <button id="clearBtn" type="button" disabled
+                    class="px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border border-stone-300 bg-white/90 hover:bg-red-50 hover:text-red-600 hover:border-red-200 active:scale-95 text-stone-700 transition disabled:opacity-35 disabled:pointer-events-none shadow-sm">
+                清空
+            </button>
+        </div>
+    </header>
+
+    <!-- 中央聖誕樹畫布區 -->
+    <main class="flex-1 w-full flex items-center justify-center px-3 pb-6 relative overflow-hidden">
+        <div id="treeStage" class="relative w-full max-w-[540px] aspect-square cursor-crosshair">
+            <!-- 簡約黑白線條五層波浪聖誕樹 SVG -->
+            <svg viewBox="0 0 500 500" class="w-full h-full pointer-events-none select-none" xmlns="http://www.w3.org/2000/svg">
+                <!-- 頂部星星 -->
+                <path d="M250 18 L263 45 L293 48 L271 67 L278 96 L250 81 L222 96 L229 67 L207 48 L237 45 Z"
+                      fill="#ffffff" stroke="#111111" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+
+                <!-- 底部樹幹 -->
+                <path d="M228 430 L218 468 Q250 484 282 468 L272 430 Z"
+                      fill="#ffffff" stroke="#111111" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+
+                <!-- 聖誕樹五層波浪本體 -->
+                <path d="M250 86
+                         L285 148 Q304 176 322 194 Q306 200 294 192
+                         L336 250 Q348 265 360 274 Q338 282 320 271
+                         L366 324 Q382 340 398 350 Q368 359 348 345
+                         L418 416 Q424 422 414 424 Q392 426 376 418 Q360 434 342 428 Q322 440 298 430 Q274 446 250 434 Q226 446 202 430 Q178 440 158 428 Q140 434 124 418 Q108 426 86 424 Q76 422 82 416
+                         L152 345 Q132 359 102 350 Q118 340 134 324
+                         L180 271 Q162 282 140 274 Q152 265 164 250
+                         L206 192 Q194 200 178 194 Q196 176 215 148 Z"
+                      fill="#ffffff" stroke="#111111" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+
+                <!-- 內部四條波浪層次線 -->
+                <path d="M220 144 Q236 164 250 148 Q264 164 280 144"
+                      fill="none" stroke="#111111" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M196 193 Q210 202 222 188 Q236 210 250 198 Q264 210 278 188 Q290 202 304 193"
+                      fill="none" stroke="#111111" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M168 256 Q186 270 202 254 Q224 276 250 262 Q276 276 298 254 Q314 270 332 256"
+                      fill="none" stroke="#111111" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M138 326 Q158 342 178 326 Q204 348 228 332 Q250 350 272 332 Q296 348 322 326 Q342 342 362 326"
+                      fill="none" stroke="#111111" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+
+            <!-- 放置泡湯猴子裝飾品的圖層 -->
+            <div id="ornamentsLayer" class="absolute inset-0 w-full h-full"></div>
+        </div>
+    </main>
+
+    <!-- 左下角淡淡的計數與小提示 -->
+    <footer class="fixed bottom-4 left-5 z-30 pointer-events-none flex flex-col gap-0.5">
+        <p id="countText" class="text-xs sm:text-sm font-medium text-stone-400">已掛上 0 張</p>
+        <p class="text-[11px] text-stone-300 hidden sm:block">拖曳可移動位置 · 雙擊可刪除單張</p>
+    </footer>
+
+    <script>
+        /**
+         * 預設的 9 張泡湯猴子圖片檔名（放在同資料夾即可直接讀取）
+         */
+        const MONKEY_IMAGES = [
+            '1.jpg',
+            '2.jpg',
+            '3.jpg',
+            '4.jpg',
+            '5.jpg',
+            '6.jpg',
+            '7.jpg',
+            '8.jpg',
+            '9.jpg',
+        ];
+
+        // 備用溫泉背景配色（找不到本地圖片檔時使用）
+        const FALLBACK_BG_COLORS = [
+            '#e0f2fe', '#fef3c7', '#fce7f3',
+            '#dcfce7', '#ede9fe', '#ffedd5',
+            '#e2e8f0', '#fae8ff', '#cffafe'
+        ];
+
+        // 狀態管理
+        let imageIndex = 0;
+        let placedList = []; // 儲存 DOM 元素參考以支援復原與計數
+        let activeDrag = null;
+
+        const treeStage = document.getElementById('treeStage');
+        const ornamentsLayer = document.getElementById('ornamentsLayer');
+        const undoBtn = document.getElementById('undoBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const countText = document.getElementById('countText');
+
+        /**
+         * 產生優雅的雪猴泡溫泉 SVG 徽章 Data URL（當本地圖片檔不存在時自動替代顯示）
+         */
+        function createMonkeyFallbackSvg(index) {
+            const bgColor = FALLBACK_BG_COLORS[index % FALLBACK_BG_COLORS.length];
+            const num = index + 1;
+            const svg = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+                    <rect width="120" height="120" fill="${bgColor}"/>
+                    <!-- 溫泉熱氣 -->
+                    <path d="M35 30 Q30 20 35 12" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.85"/>
+                    <path d="M60 26 Q55 16 60 8" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.9"/>
+                    <path d="M85 30 Q80 20 85 12" stroke="#ffffff" stroke-width="4" stroke-linecap="round" fill="none" opacity="0.85"/>
+                    <!-- 猴子蓬鬆毛髮 -->
+                    <circle cx="60" cy="66" r="30" fill="#a8a29e" stroke="#44403c" stroke-width="2.5"/>
+                    <circle cx="33" cy="64" r="9" fill="#d6d3d1" stroke="#44403c" stroke-width="2"/>
+                    <circle cx="87" cy="64" r="9" fill="#d6d3d1" stroke="#44403c" stroke-width="2"/>
+                    <!-- 泡湯紅臉 -->
+                    <ellipse cx="60" cy="69" rx="18" ry="15" fill="#fb7185"/>
+                    <!-- 舒服瞇瞇眼 -->
+                    <path d="M49 65 Q53 69 57 65" stroke="#44403c" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                    <path d="M63 65 Q67 69 71 65" stroke="#44403c" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+                    <!-- 微笑嘴巴 -->
+                    <path d="M56 75 Q60 79 64 75" stroke="#44403c" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+                    <!-- 溫泉水面 -->
+                    <path d="M0 84 Q30 78 60 84 T120 84 L120 120 L0 120 Z" fill="#7dd3fc" opacity="0.85"/>
+                    <path d="M0 84 Q30 78 60 84 T120 84" stroke="#0284c7" stroke-width="2" fill="none" opacity="0.5"/>
+                    <!-- 編號標籤 -->
+                    <rect x="42" y="92" width="36" height="19" rx="9.5" fill="#1c1917" opacity="0.8"/>
+                    <text x="60" y="106" font-family="sans-serif" font-size="11" font-weight="bold" fill="#ffffff" text-anchor="middle">#${num}</text>
+                </svg>
+            `;
+            return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+        }
+
+        /**
+         * 更新計數提示與右上角按鈕狀態
+         */
+        function updateUI() {
+            const count = placedList.length;
+            countText.textContent = `已掛上 ${count} 張`;
+            undoBtn.disabled = count === 0;
+            clearBtn.disabled = count === 0;
+        }
+
+        /**
+         * 建立並掛上一個猴子裝飾品
+         */
+        function spawnOrnament(clientX, clientY) {
+            const rect = treeStage.getBoundingClientRect();
+            const xPercent = ((clientX - rect.left) / rect.width) * 100;
+            const yPercent = ((clientY - rect.top) / rect.height) * 100;
+
+            // 取得目前的圖片索引並輪播下一張
+            const currentIdx = imageIndex;
+            const fileName = MONKEY_IMAGES[currentIdx];
+            imageIndex = (imageIndex + 1) % MONKEY_IMAGES.length;
+
+            // 隨機微幅旋轉角度 (-12deg ~ +12deg) 與交錯圓形/圓角外框
+            const rotation = (Math.random() * 24 - 12).toFixed(1);
+            const shapeClass = Math.random() > 0.5 ? 'shape-circle' : 'shape-rounded';
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'monkey-ornament is-new';
+            wrapper.style.left = `${xPercent}%`;
+            wrapper.style.top = `${yPercent}%`;
+            wrapper.style.setProperty('--rot', `${rotation}deg`);
+
+            const frame = document.createElement('div');
+            frame.className = `ornament-frame ${shapeClass}`;
+
+            const img = document.createElement('img');
+            img.src = fileName;
+            img.alt = `泡湯猴子裝飾 ${currentIdx + 1}`;
+            img.onerror = function () {
+                this.onerror = null; // 避免無限迴圈
+                this.src = createMonkeyFallbackSvg(currentIdx);
+            };
+
+            frame.appendChild(img);
+            wrapper.appendChild(frame);
+
+            // 支援雙擊刪除單張裝飾
+            wrapper.addEventListener('dblclick', (e) => {
+                e.stopPropagation();
+                removeOrnament(wrapper);
+            });
+
+            // 支援滑鼠與觸控拖曳移動
+            wrapper.addEventListener('pointerdown', (e) => {
+                e.stopPropagation();
+                if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+                const stageRect = treeStage.getBoundingClientRect();
+                const currentLeft = (parseFloat(wrapper.style.left) / 100) * stageRect.width + stageRect.left;
+                const currentTop = (parseFloat(wrapper.style.top) / 100) * stageRect.height + stageRect.top;
+
+                wrapper.classList.remove('is-new');
+                wrapper.setPointerCapture(e.pointerId);
+
+                activeDrag = {
+                    el: wrapper,
+                    pointerId: e.pointerId,
+                    offsetX: e.clientX - currentLeft,
+                    offsetY: e.clientY - currentTop
+                };
+            });
+
+            wrapper.addEventListener('pointermove', (e) => {
+                if (!activeDrag || activeDrag.el !== wrapper) return;
+                e.stopPropagation();
+
+                const stageRect = treeStage.getBoundingClientRect();
+                let newX = ((e.clientX - activeDrag.offsetX - stageRect.left) / stageRect.width) * 100;
+                let newY = ((e.clientY - activeDrag.offsetY - stageRect.top) / stageRect.height) * 100;
+
+                newX = Math.max(4, Math.min(96, newX));
+                newY = Math.max(4, Math.min(96, newY));
+
+                wrapper.style.left = `${newX}%`;
+                wrapper.style.top = `${newY}%`;
+            });
+
+            wrapper.addEventListener('pointerup', (e) => {
+                if (activeDrag && activeDrag.el === wrapper) {
+                    wrapper.releasePointerCapture(activeDrag.pointerId);
+                    activeDrag = null;
+                }
+            });
+
+            ornamentsLayer.appendChild(wrapper);
+            placedList.push(wrapper);
+            updateUI();
+        }
+
+        /**
+         * 移除指定的裝飾品並播放縮小動畫
+         */
+        function removeOrnament(el) {
+            placedList = placedList.filter(item => item !== el);
+            updateUI();
+            el.classList.remove('is-new');
+            el.classList.add('is-removing');
+            setTimeout(() => {
+                el.remove();
+            }, 200);
+        }
+
+        // 點擊聖誕樹區域產生裝飾
+        treeStage.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('.monkey-ornament')) return;
+            spawnOrnament(e.clientX, e.clientY);
+        });
+
+        // 右上角：復原上一張
+        undoBtn.addEventListener('click', () => {
+            if (placedList.length === 0) return;
+            const lastEl = placedList[placedList.length - 1];
+            removeOrnament(lastEl);
+        });
+
+        // 右上角：清空全部
+        clearBtn.addEventListener('click', () => {
+            if (placedList.length === 0) return;
+            const items = [...placedList];
+            placedList = [];
+            updateUI();
+            items.forEach(el => {
+                el.classList.remove('is-new');
+                el.classList.add('is-removing');
+                setTimeout(() => el.remove(), 200);
+            });
+        });
+
+        // 初始化 UI
+        updateUI();
+    </script>
+</body>
+</html>
